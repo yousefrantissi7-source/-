@@ -1,0 +1,308 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+<meta charset="UTF-8">
+<title>تسجيل حضور الكشافة</title>
+<style>
+    * {
+        box-sizing: border-box;
+    }
+    body {
+        font-family: 'Segoe UI', Tahoma, Arial;
+        direction: rtl;
+        text-align: center;
+        background: #e9f0f5;
+        margin: 0;
+        padding: 20px;
+    }
+    .container {
+        background: white;
+        max-width: 750px;
+        margin: auto;
+        padding: 20px;
+        border-radius: 20px;
+        box-shadow: 0 8px 20px rgba(0,0,0,0.1);
+    }
+    h2 {
+        color: #2c3e66;
+        margin-top: 0;
+    }
+    .group-row {
+        background: #eef2ff;
+        padding: 10px;
+        border-radius: 50px;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        margin-bottom: 20px;
+    }
+    .group-row label {
+        font-weight: bold;
+        color: #1e3a8a;
+    }
+    select {
+        padding: 8px;
+        border-radius: 30px;
+        border: 1px solid #ccc;
+        font-size: 16px;
+        background-color: white;
+        cursor: pointer;
+    }
+    .add-section {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+    input {
+        padding: 10px;
+        border: 1px solid #ccc;
+        border-radius: 30px;
+        font-size: 16px;
+        text-align: center;
+    }
+    #nameInput {
+        width: 60%;
+    }
+    button {
+        padding: 8px 18px;
+        border: none;
+        border-radius: 30px;
+        cursor: pointer;
+        font-weight: bold;
+        transition: 0.2s;
+    }
+    button:hover {
+        transform: scale(1.02);
+        opacity: 0.9;
+    }
+    .btn-add { background-color: #2c7a4d; color: white; }
+    .btn-present { background-color: #28a745; color: white; }
+    .btn-absent { background-color: #dc3545; color: white; }
+    .btn-delete { background-color: #ff9800; color: white; }
+    .btn-clear { background-color: #6c757d; color: white; }
+    .btn-save { background-color: #007bff; color: white; }
+    table {
+        width: 100%;
+        border-collapse: collapse;
+        margin: 20px 0;
+        background: #fff;
+        border-radius: 16px;
+        overflow: hidden;
+        box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+    }
+    th {
+        background-color: #2c3e66;
+        color: white;
+        padding: 12px;
+        font-size: 16px;
+    }
+    td {
+        padding: 10px;
+        border-bottom: 1px solid #ddd;
+        text-align: center;
+    }
+    tr:hover {
+        background-color: #f1f9ff;
+        cursor: pointer;
+    }
+    .selected-row {
+        background-color: #cfe2ff !important;
+        border: 1px solid #0d6efd;
+    }
+    .status-badge {
+        font-weight: bold;
+        padding: 5px 10px;
+        border-radius: 30px;
+        display: inline-block;
+    }
+    .status-present { background-color: #d4edda; color: #155724; }
+    .status-absent { background-color: #f8d7da; color: #721c24; }
+    .action-buttons {
+        display: flex;
+        gap: 8px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 15px;
+    }
+    footer {
+        margin-top: 20px;
+        font-size: 12px;
+        color: gray;
+    }
+</style>
+</head>
+<body>
+
+<div class="container">
+    <h2>📋 تسجيل الحضور والغياب - الكشافة</h2>
+
+    <!-- قائمة منسدلة لاختيار الفرقة -->
+    <div class="group-row">
+        <label>🏷️ اختيار الفرقة:</label>
+        <select id="groupSelect">
+            <option value="أشبال + زهرات">أشبال + زهرات</option>
+            <option value="متقدم">متقدم</option>
+            <option value="كشافة">كشافة</option>
+            <option value="جوالة">جوالة</option>
+        </select>
+    </div>
+
+    <div class="add-section">
+        <input type="text" id="nameInput" placeholder="اكتب اسم الكشاف الجديد">
+        <button class="btn-add" onclick="addName()">➕ إضافة كشاف</button>
+    </div>
+
+    <table id="scoutTable">
+        <thead>
+            <tr><th>#</th><th>اسم الكشاف</th><th>الحالة</th></tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+    </table>
+
+    <div class="action-buttons">
+        <button class="btn-present" onclick="markPresent()">✅ حاضر</button>
+        <button class="btn-absent" onclick="markAbsent()">❌ غائب</button>
+        <button class="btn-delete" onclick="deleteSelected()">✖️ حذف المحدد</button>
+        <button class="btn-save" onclick="saveAsCSV()">📊 حفظ كـ CSV</button>
+    </div>
+    <footer>⚠️ انقر على أي صف لتحديد الكشاف، ثم استخدم الأزرار.</footer>
+</div>
+
+<script>
+let selectedRow = null;
+let scouts = [];
+
+function renderTable() {
+    let tbody = document.getElementById("tableBody");
+    tbody.innerHTML = "";
+    for (let i = 0; i < scouts.length; i++) {
+        let scout = scouts[i];
+        let row = tbody.insertRow();
+        row.setAttribute("data-index", i);
+        
+        let cellNum = row.insertCell(0);
+        cellNum.textContent = i + 1;
+        
+        let cellName = row.insertCell(1);
+        cellName.textContent = scout.name;
+        
+        let cellStatus = row.insertCell(2);
+        let statusText = scout.status === "present" ? "✅ حاضر" : (scout.status === "absent" ? "❌ غائب" : "⏳ لم يتم التحديد");
+        let statusClass = scout.status === "present" ? "status-present" : (scout.status === "absent" ? "status-absent" : "status-none");
+        cellStatus.innerHTML = `<span class="status-badge ${statusClass}">${statusText}</span>`;
+        
+        row.onclick = (function(r) {
+            return function() { selectRow(r); };
+        })(row);
+        
+        if (selectedRow === row) {
+            row.classList.add("selected-row");
+        }
+    }
+    if (scouts.length === 0) selectedRow = null;
+}
+
+function selectRow(row) {
+    if (selectedRow) selectedRow.classList.remove("selected-row");
+    selectedRow = row;
+    selectedRow.classList.add("selected-row");
+}
+
+function addName() {
+    let input = document.getElementById("nameInput");
+    let name = input.value.trim();
+    if (name === "") {
+        alert("الرجاء إدخال اسم الكشاف");
+        return;
+    }
+    scouts.push({ name: name, status: "none" });
+    renderTable();
+    input.value = "";
+    input.focus();
+}
+
+function markPresent() {
+    if (selectedRow && selectedRow.getAttribute("data-index") !== null) {
+        let idx = selectedRow.getAttribute("data-index");
+        scouts[idx].status = "present";
+        renderTable();
+        let newRow = document.querySelector(`#tableBody tr[data-index='${idx}']`);
+        if (newRow) selectRow(newRow);
+    } else {
+        alert("يرجى النقر على كشاف من الجدول أولاً لتحديده.");
+    }
+}
+
+function markAbsent() {
+    if (selectedRow && selectedRow.getAttribute("data-index") !== null) {
+        let idx = selectedRow.getAttribute("data-index");
+        scouts[idx].status = "absent";
+        renderTable();
+        let newRow = document.querySelector(`#tableBody tr[data-index='${idx}']`);
+        if (newRow) selectRow(newRow);
+    } else {
+        alert("يرجى النقر على كشاف من الجدول أولاً لتحديده.");
+    }
+}
+
+function deleteSelected() {
+    if (selectedRow && selectedRow.getAttribute("data-index") !== null) {
+        let idx = parseInt(selectedRow.getAttribute("data-index"));
+        let name = scouts[idx].name;
+        if (confirm(`هل تريد حذف الكشاف: ${name}؟`)) {
+            scouts.splice(idx, 1);
+            renderTable();
+            selectedRow = null;
+        }
+    } else {
+        alert("اختر كشافاً أولاً من الجدول لحذفه.");
+    }
+}
+
+function clearAll() {
+    if (scouts.length === 0) {
+        alert("لا يوجد كشافة لحذفهم.");
+        return;
+    }
+    if (confirm("⚠️ هل أنت متأكد من حذف جميع الكشافة نهائياً؟")) {
+        scouts = [];
+        renderTable();
+        selectedRow = null;
+    }
+}
+
+function saveAsCSV() {
+    if (scouts.length === 0) {
+        alert("لا يوجد بيانات لحفظها.");
+        return;
+    }
+    const groupName = document.getElementById("groupSelect").value;
+    
+    let csvRows = [];
+    csvRows.push(`"تقرير الفرقة: ${groupName}",,`);
+    csvRows.push("الرقم,اسم الكشاف,الحالة");
+    for (let i = 0; i < scouts.length; i++) {
+        let statusText = scouts[i].status === "present" ? "حاضر ✅" : (scouts[i].status === "absent" ? "غائب ❌" : "لم يتم التحديد");
+        csvRows.push(`${i+1},"${scouts[i].name}",${statusText}`);
+    }
+    let dateEn = new Date().toLocaleString("en-US");
+    csvRows.push(`"","Report Date: ${dateEn}",""`);
+    
+    let csvContent = csvRows.join("\n");
+    let blob = new Blob(["\uFEFF" + csvContent], { type: "text/csv;charset=utf-8;" });
+    let link = document.createElement("a");
+    let url = URL.createObjectURL(blob);
+    link.href = url;
+    link.download = `تقرير_${groupName}_${Date.now()}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+}
+
+renderTable();
+</script>
+</body>
+</html>
